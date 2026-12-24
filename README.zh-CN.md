@@ -1,31 +1,28 @@
 > [English](README.md) | **简体中文**
 
-# ⚡ DevDock — 个人项目一键启动台
+# ⚡ DevDock — 极轻量 Rust 原生项目启动台
 
-> 把所有需要脚本启动的本地项目收进一个轻量桌面启动坞，点击图标一键启停，直接固定到 Windows 任务栏随时呼出。
+> 基于 **Rust + Tauri v2 (WebView2)** 重构的 Windows 个人项目一键启动坞：单文件 **6.1 MB**、零运行时依赖、毫秒级启动、点击图标一键启停并直接固定到 Windows 任务栏。
+
+![Rust](https://img.shields.io/badge/Rust-Tauri%20v2-DEA584?style=flat-square&logo=rust&logoColor=black)
+![Windows](https://img.shields.io/badge/Windows-WebView2%20%7C%206.1MB-0078D4?style=flat-square&logo=windows&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
 ## 核心特性
 
-- **🎨 图标墙管理**：将所有 Python / Node / C++ / 脚本项目统一以图标卡片管理，支持分类筛选与即时搜索。
-- **⚡ 点图标一键启停**：自动切换工作目录并后台无黑框运行启动脚本；若配置了本地 URL，待端口就绪自动打开浏览器。
-- **🟢 实时状态监控**：同时识别 DevDock 托管进程与外部手动启动的端口服务，支持一键停止、全部停止。
-- **📄 内置实时日志抽屉**：无需开一堆黑框终端，直接在面板底部查看每个项目的标准输出/错误日志。
-- **📌 原生任务栏固定**：内置极轻量的原生 `DevDock.exe`（约 12KB，基于独立 App 窗口模式，无浏览器标签栏干扰），右键即可直接「固定到任务栏」。
+- **6.1 MB 纯原生单文件（零外部运行环境）**：纯 Rust + Tauri v2 内嵌前端界面并通过原生 IPC 直接通信，**彻底去掉 Python / FastAPI / 本地端口依赖**，双击秒开。
+- **Launchpad 图标墙管理**：统一管理 Python / Node / C++ / 脚本项目，支持自定义图标、配色、分类筛选与即时搜索（配置保存在 `data/projects.json`）。
+- **一键启停与端口就绪探测**：后台无黑框运行（`CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`），等待本地 TCP 端口真正就绪后再打开浏览器；停止时同时清理 DevDock 托管进程树（`taskkill /F /T`）与外部启动的同端口进程。
+- **内置实时日志抽屉**：后台线程实时捕获每个项目的 stdout / stderr 到 400 行环形缓冲，无需弹黑框终端。
+- **严格单实例 + 任务栏天然单图标**：Win32 `CreateMutexW` + `FindWindowW` 保证全局唯一实例，且 `DevDock.exe` 本身即是原生窗口宿主，直接固定到任务栏绝不分裂。
 
-## 快速开始
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-# 编译原生任务栏启动器 DevDock.exe 并生成图标
-powershell -ExecutionPolicy Bypass -File .\scripts\build_launcher.ps1
-```
-
-双击 `DevDock.exe`（或桌面 `DevDock` 快捷方式）即可秒开独立窗口。
-
-## 运行测试
+## 从源码编译
 
 ```powershell
-.\.venv\Scripts\pytest.exe -v
+cd src-tauri
+cargo test
+cargo build --release
+Copy-Item .\target\release\dev-dock.exe ..\DevDock.exe
 ```
+
+双击 `DevDock.exe` 即可使用（右键 `DevDock.exe` → **固定到任务栏**）。

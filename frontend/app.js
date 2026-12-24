@@ -2,12 +2,15 @@
   const ICONS = ["🚀", "🎓", "⚡", "🧠", "🛠️", "🌐", "🤖", "🐳", "📊", "🔥", "📦", "🧩", "🎮", "🔬", "📡", "💎"];
   const COLORS = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#14b8a6"];
 
+  const invoke = (cmd, args = {}) => window.__TAURI__.core.invoke(cmd, args);
+
   const state = {
     projects: [],
     selectedCategory: "全部",
     searchQuery: "",
     activeLogProjectId: null,
     logTimer: null,
+    busyMap: {}, // projectId -> "starting" | "stopping"
   };
 
   const $ = (id) => document.getElementById(id);
@@ -27,8 +30,6 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
   }
-
-  // ---------- Render Pickers ----------
 
   function initPickers() {
     const iconBox = $("icon-picker");
@@ -70,13 +71,11 @@
     });
   }
 
-  // ---------- Fetch & Render Projects ----------
+  // ---------- Load & Render Projects ----------
 
   async function loadProjects() {
     try {
-      const resp = await fetch("/api/projects");
-      const data = await resp.json();
-      state.projects = data.projects || [];
+      state.projects = (await invoke("list_projects")) || [];
       renderProjects();
     } catch (err) {
       console.error(err);
@@ -115,20 +114,33 @@
     for (const p of filtered) {
       const rt = p.runtime || {};
       const isRunning = Boolean(rt.running);
-      const card = document.createElement("div");
-      card.className = "project-card" + (isRunning ? " running" : "");
-
       const isReady = rt.ready !== false;
-      const statusText = isRunning
-        ? !isReady
-          ? `⏳ 正在初始化端口... (PID ${rt.pid || ""})`
-          : rt.pid
-            ? `● 运行中 · PID ${rt.pid}`
-            : "● 运行中 (外部启动)"
-        : "○ 已停止 · 点击图标一键启动";
+      const busyMode = state.busyMap[p.id] || (isRunning && !isReady ? "starting" : null);
+      const isBusy = Boolean(busyMode);
+
+      const card = document.createElement("div");
+      card.className = "project-card" + (isRunning && isReady ? " running" : "");
+
+      let statusText = "○ 已停止 · 点击图标一键启动";
+      if (busyMode === "stopping") {
+        statusText = "⏳ 正在停止...";
+      } else if (busyMode === "starting") {
+        statusText = isRunning ? `⏳ 正在初始化端口... (PID ${rt.pid || ""})` : "⏳ 正在启动...";
+      } else if (isRunning) {
+        statusText = rt.pid ? `● 运行中 · PID ${rt.pid}` : "● 运行中 (外部启动)";
+      }
+
+      const primaryBtnHtml =
+        busyMode === "starting"
+          ? `<button class="btn-launch" disabled>⏳ 启动中...</button>`
+          : busyMode === "stopping"
+            ? `<button class="btn-stop" disabled>⏳ 停止中...</button>`
+            : isRunning
+              ? `<button class="btn-stop" data-act="stop">⏹ 停止</button>`
+              : `<button class="btn-launch" data-act="start">▶ 启动</button>`;
 
       card.innerHTML = `
-        <div class="card-main" title="${isRunning && p.url ? "点击打开项目网页" : "点击一键启动"}">
+        <div class="card-main" title="${isBusy ? "操作进行中，请稍候..." : isRunning && p.url ? "点击打开项目网页" : "点击一键启动"}">
           <div class="app-icon-box" style="background: linear-gradient(135deg, ${escapeHtml(p.color)}, #1e1b4b);">
             <span>${escapeHtml(p.icon || "🚀")}</span>
             <span class="status-ring"></span>
@@ -142,15 +154,10 @@
             <div class="card-status-line">${statusText}</div>
           </div>
         </div>
-
         <div class="card-actions">
           <div class="action-left">
-            ${
-              isRunning
-                ? `<button class="btn-stop" data-act="stop">⏹ 停止</button>`
-                : `<button class="btn-launch" data-act="start">▶ 启动</button>`
-            }
-            ${isRunning && p.url ? `<button class="btn-launch" data-act="open-url">🌐 打开</button>` : ""}
+            ${primaryBtnHtml}
+            ${isRunning && isReady && !isBusy && p.url ? `<button class="btn-launch" data-act="open-url">🌐 打开</button>` : ""}
           </div>
           <div class="action-right">
             <button class="btn-icon" data-act="logs" title="查看实时日志">📄</button>
@@ -161,8 +168,11 @@
         </div>
       `;
 
-      // Clicking icon/card body: start if stopped, or open URL if running
       card.querySelector(".card-main").addEventListener("click", () => {
+        if (state.busyMap[p.id] || (isRunning && !isReady)) {
+          showToast(`${p.name} 正在处理中，请稍候...`, 1600);
+          return;
+        }
         if (isRunning && p.url) {
           triggerAction(p, "open-url");
         } else if (!isRunning) {
@@ -186,37 +196,44 @@
   async function triggerAction(project, act) {
     try {
       if (act === "start") {
-        showToast(`正在启动 ${project.name}...`);
-        const resp = await fetch(`/api/projects/${project.id}/start`, { method: "POST" });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || "启动失败");
-        showToast(data.status === "already_running" ? `${project.name} 已在运行` : `${project.name} 启动成功！`);
-        await loadProjects();
-      } else if (act === "stop") {
-        const resp = await fetch(`/api/projects/${project.id}/stop`, { method: "POST" });
-        if (!resp.ok) throw new Error("停止失败");
-        showToast(`已停止 ${project.name}`);
-        await loadProjects();
-      } else if (act === "open-url") {
-        await fetch(`/api/projects/${project.id}/open-url`, { method: "POST" });
-      } else if (act === "folder") {
-        const resp = await fetch(`/api/projects/${project.id}/open-folder`, { method: "POST" });
-        if (!resp.ok) {
-          const data = await resp.json();
-          throw new Error(data.detail || "无法打开目录");
+        if (state.busyMap[project.id]) return;
+        state.busyMap[project.id] = "starting";
+        renderProjects();
+        showToast(`正在启动 ${project.name}...`, 1800);
+        try {
+          const res = await invoke("start_project", { id: project.id });
+          showToast(res === "already_running" ? `${project.name} 已在运行` : `${project.name} 启动成功！`);
+        } finally {
+          delete state.busyMap[project.id];
+          await loadProjects();
         }
+      } else if (act === "stop") {
+        if (state.busyMap[project.id]) return;
+        state.busyMap[project.id] = "stopping";
+        renderProjects();
+        try {
+          await invoke("stop_project", { id: project.id });
+          showToast(`已停止 ${project.name}`);
+        } finally {
+          delete state.busyMap[project.id];
+          await loadProjects();
+        }
+      } else if (act === "open-url") {
+        await invoke("open_project_url", { id: project.id });
+      } else if (act === "folder") {
+        await invoke("open_project_folder", { id: project.id });
       } else if (act === "logs") {
         openLogs(project);
       } else if (act === "edit") {
         openModal(project);
       } else if (act === "delete") {
         if (!confirm(`确定从 DevDock 移除「${project.name}」吗？（不会删除硬盘上的代码文件）`)) return;
-        await fetch(`/api/projects/${project.id}`, { method: "DELETE" });
+        await invoke("delete_project", { id: project.id });
         showToast(`已移除 ${project.name}`);
         await loadProjects();
       }
     } catch (err) {
-      showToast(`⚠️ ${err.message}`, 3200);
+      showToast(`⚠️ ${err}`, 3200);
     }
   }
 
@@ -225,15 +242,12 @@
   async function fetchLogs() {
     if (!state.activeLogProjectId) return;
     try {
-      const resp = await fetch(`/api/projects/${state.activeLogProjectId}/logs`);
-      if (!resp.ok) return;
-      const data = await resp.json();
+      const lines = (await invoke("get_project_logs", { id: state.activeLogProjectId })) || [];
       const el = $("log-content");
-      const lines = data.logs || [];
       el.textContent = lines.length ? lines.join("\n") : "暂无日志输出（仅展示由 DevDock 启动的进程日志）";
       el.scrollTop = el.scrollHeight;
     } catch {
-      // ignore polling hiccup
+      // ignore
     }
   }
 
@@ -243,7 +257,7 @@
     $("log-drawer").classList.remove("hidden");
     fetchLogs();
     clearInterval(state.logTimer);
-    state.logTimer = setInterval(fetchLogs, 1500);
+    state.logTimer = setInterval(fetchLogs, 1200);
   }
 
   function closeLogs() {
@@ -252,7 +266,7 @@
     clearInterval(state.logTimer);
   }
 
-  // ---------- Add / Edit Modal ----------
+  // ---------- Modal ----------
 
   function openModal(project = null) {
     $("modal-title").textContent = project ? `编辑项目：${project.name}` : "添加新项目";
@@ -282,10 +296,22 @@
   $("btn-refresh-logs").addEventListener("click", fetchLogs);
 
   $("btn-stop-all").addEventListener("click", async () => {
-    const resp = await fetch("/api/stop-all", { method: "POST" });
-    const data = await resp.json();
-    showToast(`已停止 ${data.stopped_count || 0} 个运行中的项目`);
-    await loadProjects();
+    const btn = $("btn-stop-all");
+    btn.disabled = true;
+    btn.textContent = "⏳ 正在全部停止...";
+    state.projects.forEach((p) => {
+      if (p.runtime && p.runtime.running) state.busyMap[p.id] = "stopping";
+    });
+    renderProjects();
+    try {
+      const count = await invoke("stop_all_projects");
+      showToast(`已停止 ${count || 0} 个运行中的项目`);
+    } finally {
+      state.busyMap = {};
+      btn.disabled = false;
+      btn.textContent = "⏹ 全部停止";
+      await loadProjects();
+    }
   });
 
   $("search-input").addEventListener("input", (e) => {
@@ -305,7 +331,7 @@
   $("project-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const id = $("field-id").value;
-    const payload = {
+    const body = {
       name: $("field-name").value.trim(),
       category: $("field-category").value,
       description: $("field-desc").value.trim(),
@@ -317,24 +343,23 @@
       auto_open: $("field-auto-open").checked,
     };
 
-    const url = id ? `/api/projects/${id}` : "/api/projects";
-    const method = id ? "PUT" : "POST";
-    const resp = await fetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (resp.ok) {
+    try {
+      if (id) {
+        await invoke("update_project", { id, body });
+        showToast("项目配置已更新");
+      } else {
+        await invoke("create_project", { body });
+        showToast("项目已添加到启动台！");
+      }
       closeModal();
-      showToast(id ? "项目配置已更新" : "项目已添加到启动台！");
       await loadProjects();
-    } else {
-      showToast("保存失败，请检查输入");
+    } catch (err) {
+      showToast(`⚠️ 保存失败：${err}`);
     }
   });
 
-  // Boot + periodic status sync
+  // Boot + status sync
   initPickers();
   loadProjects();
-  setInterval(loadProjects, 3500);
+  setInterval(loadProjects, 2500);
 })();

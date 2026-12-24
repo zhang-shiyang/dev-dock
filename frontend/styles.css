@@ -210,6 +210,70 @@ html, body {
   box-shadow: 0 8px 28px rgba(34, 197, 94, 0.08);
 }
 
+.project-card.busy {
+  border-color: rgba(99, 102, 241, 0.55);
+  pointer-events: auto;
+}
+
+.project-card.busy .card-main {
+  cursor: progress;
+}
+
+.card-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-progress {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  position: relative;
+}
+
+.card-progress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #22d3ee);
+  transition: width 0.25s ease-out;
+}
+
+.card-progress.stopping .card-progress-bar {
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+}
+
+.card-progress.done .card-progress-bar {
+  background: linear-gradient(90deg, #22c55e, #10b981);
+}
+
+.card-progress-pct {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #a5b4fc;
+  min-width: 36px;
+  text-align: right;
+}
+
+.card-progress-pct.stopping {
+  color: #fca5a5;
+}
+
+.card-progress-pct.done {
+  color: #86efac;
+}
+
+.btn-launch:disabled,
+.btn-stop:disabled,
+.btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .card-main {
   display: flex;
   align-items: flex-start;
@@ -594,7 +658,7 @@ html, body {
 
 .toast {
   position: fixed;
-  top: 20px;
+  bottom: 22px;
   right: 24px;
   background: #1e293b;
   border: 1px solid rgba(99, 102, 241, 0.5);

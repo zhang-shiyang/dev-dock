@@ -1,13 +1,9 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
 
-# Local runtime data & browser app profile
+# Local runtime config & binary
 data/
-
-# Compiled local launcher (rebuildable via build_launcher.ps1)
 DevDock.exe
 
 # IDE & OS
