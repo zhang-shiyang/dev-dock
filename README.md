@@ -1,28 +1,35 @@
-# ⚡ DevDock — 个人项目一键启动台
+> **English** | [简体中文](README.zh-CN.md)
 
-> 把所有需要脚本启动的本地项目收进一个轻量桌面启动坞，点击图标一键启停，直接固定到 Windows 任务栏随时呼出。
+# ⚡ DevDock
 
-## 核心特性
+> Lightweight Windows developer project dock — manage all your script-launched local apps in a single native icon wall, start/stop with one click, inspect live logs, and pin cleanly to the Windows Taskbar.
 
-- **🎨 图标墙管理**：将所有 Python / Node / C++ / 脚本项目统一以图标卡片管理，支持分类筛选与即时搜索。
-- **⚡ 点图标一键启停**：自动切换工作目录并后台无黑框运行启动脚本；若配置了本地 URL，待端口就绪自动打开浏览器。
-- **🟢 实时状态监控**：同时识别 DevDock 托管进程与外部手动启动的端口服务，支持一键停止、全部停止。
-- **📄 内置实时日志抽屉**：无需开一堆黑框终端，直接在面板底部查看每个项目的标准输出/错误日志。
-- **📌 原生任务栏固定**：内置极轻量的原生 `DevDock.exe`（约 12KB，基于独立 App 窗口模式，无浏览器标签栏干扰），右键即可直接「固定到任务栏」。
+![Windows](https://img.shields.io/badge/Windows-WebView2%20%7C%20C%23-0078D4?style=flat-square&logo=windows&logoColor=white)
+![Python](https://img.shields.io/badge/Python-FastAPI%20%7C%20pywebview-3776AB?style=flat-square&logo=python&logoColor=white)
 
-## 快速开始
+## Key Features
+
+- **Launchpad Icon Wall**: Organize Python, Node.js, C++, and script-based projects with custom icons, colors, category filters, and instant search.
+- **One-Click Start/Stop & Port Readiness Detection**: Runs commands silently in each project's working directory, waits up to 90s for local ports to actually listen before opening the browser, and stops both DevDock-managed process trees (`taskkill /F /T`) and externally started local-port services.
+- **Built-In Live Log Drawer**: Stream stdout/stderr logs in a sleek bottom terminal drawer without cluttering your screen with console windows.
+- **Single-Process Native Window + Unified Taskbar Icon**:
+  - Hosts FastAPI and a native Edge WebView2 window inside one lightweight Python process (`desktop_app.py`).
+  - Compiled ~12KB C# launcher (`DevDock.exe`) + Win32 `FindWindowW` & named mutex enforce **strict single-instance** behavior.
+  - Binds a matching `System.AppUserModel.ID` via COM `IPropertyStore` on the shortcut and `SetCurrentProcessExplicitAppUserModelID` in the app so the pinned taskbar icon and running window merge into **one single icon**.
+
+## Quick Start
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# 编译原生任务栏启动器 DevDock.exe 并生成图标
+# Build native DevDock.exe, custom icon, and AUMID Desktop shortcut
 powershell -ExecutionPolicy Bypass -File .\scripts\build_launcher.ps1
 ```
 
-双击 `DevDock.exe`（或桌面 `DevDock` 快捷方式）即可秒开独立窗口。
+Right-click the generated Desktop `DevDock` shortcut → **Pin to taskbar**.
 
-## 运行测试
+## Run Tests
 
 ```powershell
 .\.venv\Scripts\pytest.exe -v
