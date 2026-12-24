@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DevDock — 个人项目一键启动台</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="dock-app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-badge">⚡</div>
+        <div>
+          <div class="brand-name">DevDock</div>
+          <div class="brand-sub">个人项目一键启动台</div>
+        </div>
+        <div id="running-pill" class="running-pill">
+          <span class="dot"></span>
+          <span id="running-count-text">0 运行中</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="search-wrap">
+          <input id="search-input" type="text" placeholder="搜索项目名、描述或命令..." />
+        </div>
+        <button id="btn-stop-all" class="btn-ghost" title="停止所有由 DevDock 启动的服务">⏹ 全部停止</button>
+        <button id="btn-add-project" class="btn-primary">＋ 添加项目</button>
+      </div>
+    </header>
+
+    <!-- Category Filter Bar -->
+    <nav id="category-bar" class="category-bar">
+      <button class="cat-pill active" data-cat="全部">全部</button>
+      <button class="cat-pill" data-cat="AI 工具">AI 工具</button>
+      <button class="cat-pill" data-cat="Web 服务">Web 服务</button>
+      <button class="cat-pill" data-cat="C++ 工具">C++ 工具</button>
+      <button class="cat-pill" data-cat="脚本">脚本</button>
+      <button class="cat-pill" data-cat="其他">其他</button>
+    </nav>
+
+    <!-- Icon Wall Grid -->
+    <main class="stage">
+      <div id="projects-grid" class="projects-grid"></div>
+    </main>
+  </div>
+
+  <!-- Live Logs Drawer -->
+  <div id="log-drawer" class="log-drawer hidden">
+    <div class="log-drawer-header">
+      <div class="log-drawer-title">
+        <span>📄 实时日志：</span>
+        <strong id="log-project-name">Project</strong>
+      </div>
+      <div class="log-drawer-actions">
+        <button id="btn-refresh-logs" class="btn-mini">刷新</button>
+        <button id="btn-close-logs" class="btn-mini">关闭 ✕</button>
+      </div>
+    </div>
+    <pre id="log-content" class="log-content">暂无日志输出...</pre>
+  </div>
+
+  <!-- Add / Edit Project Modal -->
+  <div id="project-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">添加新项目</h3>
+        <button id="btn-close-modal" class="icon-close">✕</button>
+      </div>
+      <form id="project-form" class="modal-body">
+        <input id="field-id" type="hidden" />
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>项目名称 *</label>
+            <input id="field-name" type="text" placeholder="例如：OmniTutor" required />
+          </div>
+          <div class="form-group">
+            <label>分类</label>
+            <select id="field-category">
+              <option value="AI 工具">AI 工具</option>
+              <option value="Web 服务">Web 服务</option>
+              <option value="C++ 工具">C++ 工具</option>
+              <option value="脚本">脚本</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>一句话简介</label>
+          <input id="field-desc" type="text" placeholder="例如：本地个人 AI 学习导师服务" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>选择图标</label>
+            <div id="icon-picker" class="icon-picker"></div>
+            <input id="field-icon" type="hidden" value="🚀" />
+          </div>
+          <div class="form-group">
+            <label>图标主色调</label>
+            <div id="color-picker" class="color-picker"></div>
+            <input id="field-color" type="hidden" value="#6366f1" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>项目工作目录（绝对路径）*</label>
+          <input id="field-dir" type="text" placeholder="C:\Users\张世洋\Desktop\Code\MyProjects\xxx" required />
+        </div>
+
+        <div class="form-group">
+          <label>启动命令 / 脚本 *</label>
+          <input id="field-cmd" type="text" placeholder='例如：.\.venv\Scripts\python.exe run.py 或 npm run dev 或 .\build\app.exe' required />
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>访问地址（可选，Web 服务填写）</label>
+            <input id="field-url" type="text" placeholder="http://127.0.0.1:8000" />
+          </div>
+          <div class="form-group checkbox-wrap">
+            <label class="checkbox-label">
+              <input id="field-auto-open" type="checkbox" checked />
+              <span>启动后自动打开网页</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-modal" class="btn-ghost">取消</button>
+          <button type="submit" class="btn-primary">保存项目</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

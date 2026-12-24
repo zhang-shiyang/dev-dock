@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local runtime data & browser app profile
+data/
+
+# Compiled local launcher (rebuildable via build_launcher.ps1)
+DevDock.exe
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
