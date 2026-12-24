@@ -215,15 +215,22 @@ impl ProcessManager {
         }
 
         let mut cmd = Command::new("cmd");
-        cmd.args(["/C", &project.command])
-            .current_dir(cwd)
+        #[cfg(windows)]
+        {
+            cmd.raw_arg("/S")
+                .raw_arg("/C")
+                .raw_arg(format!("\"{}\"", project.command));
+            cmd.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP);
+        }
+        #[cfg(not(windows))]
+        {
+            cmd.args(["/C", &project.command]);
+        }
+        cmd.current_dir(cwd)
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUNBUFFERED", "1")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-
-        #[cfg(windows)]
-        cmd.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP);
 
         let mut child = cmd.spawn().map_err(|e| format!("启动失败：{e}"))?;
         let pid = child.id();
@@ -370,6 +377,28 @@ mod tests {
         assert!(mgr.get_status(&proj).running);
         thread::sleep(Duration::from_millis(300));
         assert!(!mgr.get_logs(&proj.id).is_empty());
+        assert!(mgr.stop(&proj));
+    }
+
+    #[test]
+    fn start_quoted_executable_command_works() {
+        let mgr = ProcessManager::new();
+        let proj = ProjectItem {
+            id: "test_quoted".into(),
+            name: "QuotedPing".into(),
+            description: "".into(),
+            category: "脚本".into(),
+            icon: "⚡".into(),
+            color: "#6366f1".into(),
+            working_dir: std::env::temp_dir().to_string_lossy().to_string(),
+            command: "\"C:\\Windows\\System32\\PING.EXE\" -n 6 127.0.0.1".into(),
+            url: "".into(),
+            auto_open: false,
+            order: 0,
+        };
+        assert_eq!(mgr.start(&proj).unwrap(), "started");
+        thread::sleep(Duration::from_millis(400));
+        assert!(mgr.get_status(&proj).running);
         assert!(mgr.stop(&proj));
     }
 }

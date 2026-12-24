@@ -115,17 +115,19 @@
       const rt = p.runtime || {};
       const isRunning = Boolean(rt.running);
       const isReady = rt.ready !== false;
-      const busyMode = state.busyMap[p.id] || (isRunning && !isReady ? "starting" : null);
+      const busyMode = state.busyMap[p.id] || null;
       const isBusy = Boolean(busyMode);
 
       const card = document.createElement("div");
-      card.className = "project-card" + (isRunning && isReady ? " running" : "");
+      card.className = "project-card" + (isRunning ? " running" : "");
 
       let statusText = "○ 已停止 · 点击图标一键启动";
       if (busyMode === "stopping") {
         statusText = "⏳ 正在停止...";
       } else if (busyMode === "starting") {
-        statusText = isRunning ? `⏳ 正在初始化端口... (PID ${rt.pid || ""})` : "⏳ 正在启动...";
+        statusText = "⏳ 正在启动...";
+      } else if (isRunning && !isReady) {
+        statusText = `⏳ 正在初始化端口... (PID ${rt.pid || ""})`;
       } else if (isRunning) {
         statusText = rt.pid ? `● 运行中 · PID ${rt.pid}` : "● 运行中 (外部启动)";
       }
